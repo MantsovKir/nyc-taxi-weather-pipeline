@@ -1,12 +1,48 @@
-# NYC Taxi & Weather Data Pipeline
+# NYC Taxi & Weather Analytics
 
-## Project overview
+An end-to-end portfolio project that combines NYC Yellow Taxi trips with hourly weather to explore demand, routes, and trip quality. It covers **January 2025–May 2026** and uses Python, Sling, ClickHouse, dbt, and Power BI.
 
-An end-to-end analytics project combining NYC Yellow Taxi trips with hourly weather data. Python downloads the source files, Sling loads them into ClickHouse, dbt prepares hourly datasets, and a three-page Power BI Desktop report explores trip patterns, routes, and weather.
+## What the project delivers
 
-The project covers January 2025 through May 2026. Taxi trips come from the NYC Taxi and Limousine Commission (TLC); weather comes from the Open-Meteo historical weather API.
+- A reproducible pipeline for **67.7 million raw taxi records** and an hourly weather series.
+- Citywide and route-level analytical datasets with explicit trip-quality rules and dbt checks.
+- A three-page report for exploring trip volume, pickup and dropoff zones, and weather comparisons.
 
-The pipeline loaded **67,721,884** raw trip records. Its citywide hourly mart has **12,384** weather hours, and its routes mart groups retained trips by pickup hour, origin, destination, and trip validity. The [Power BI report](#power-bi-report) uses both marts. Weather is represented by one hourly series for New York City and does not change when a taxi zone is selected.
+The report helps answer: when are trips concentrated, which destinations are common for a selected pickup zone, and how do trip patterns differ across weather conditions? These are descriptive comparisons, not evidence that weather causes changes in demand.
+
+**Start here:** [Dashboard PDF](docs/NYC_Taxi_Weather_Dashboard.pdf) · [Power BI file](powerbi/NYC_Taxi_Weather_Dashboard.pbix) · [dbt models](dbt/models)
+
+## Power BI report
+
+The finished Power BI Desktop report contains three pages:
+
+| Page | What it shows |
+|---|---|
+| **Taxi Overview** | Citywide trip volume and quality, with date and validity filters and summary charts. |
+| **Routes and Weather** | A taxi-zone map, top destinations, a detail table, and trips by hour; pickup zone, pickup hour, and date can be selected. |
+| **Weather & Demand** | Daily trips alongside precipitation, average hourly trips in wet versus dry conditions, and hourly percentage comparisons for weekdays and weekends. |
+
+The report uses the citywide weather mart and routes mart at different grains. Zone selections are for route analysis; the citywide weather series is not zone-specific. The map uses the GeoJSON described below. The report is a local Power BI Desktop artifact; the [three-page PDF preview](docs/NYC_Taxi_Weather_Dashboard.pdf) can be viewed without Power BI. It is not hosted as a public interactive link.
+
+The [Power BI Desktop file](powerbi/NYC_Taxi_Weather_Dashboard.pbix) is included for inspecting the report, model, and measures. Refreshing the report requires access to the local ClickHouse database.
+
+### Dashboard preview
+
+**Taxi Overview** — January–June 2025, valid trips selected.
+
+![Taxi Overview dashboard page](docs/screenshots/taxi-overview.png)
+
+**Routes and Weather** — January 2025, 15:00 pickup hour, Central Park pickup zone.
+
+![Routes and Weather dashboard page](docs/screenshots/routes-and-weather.png)
+
+**Weather & Demand** — January–June 2025; the chart's zoom slider focuses on part of that period.
+
+![Weather and Demand dashboard page](docs/screenshots/weather-and-demand.png)
+
+
+<details>
+<summary><strong>Technical details and reproduction</strong></summary>
 
 ## Architecture
 
@@ -74,34 +110,6 @@ The routes mart was checked against `int_taxi_trips_clean`: summing its `trip_co
 The retained taxi model restricts pickup time to January 2025 through May 2026. The citywide weather timeline includes hours without taxi records; their trip counts are zero.
 
 The routes mart is sorted by pickup hour, pickup location ID, dropoff location ID, and validity, and partitioned by pickup month.
-
-## Power BI report
-
-The finished Power BI Desktop report contains three pages:
-
-| Page | What it shows |
-|---|---|
-| **Taxi Overview** | Citywide trip volume and quality, with date and validity filters and summary charts. |
-| **Routes and Weather** | A taxi-zone map, top destinations, a detail table, and trips by hour; pickup zone, pickup hour, and date can be selected. |
-| **Weather & Demand** | Daily trips alongside precipitation, average hourly trips in wet versus dry conditions, and hourly percentage comparisons for weekdays and weekends. |
-
-The report uses the citywide weather mart and routes mart at different grains. Zone selections are for route analysis; the citywide weather series is not zone-specific. The map uses the GeoJSON described below. The report is a local Power BI Desktop artifact; the [three-page PDF preview](docs/NYC_Taxi_Weather_Dashboard.pdf) can be viewed without Power BI. It is not hosted as a public interactive link.
-
-The [Power BI Desktop file](powerbi/NYC_Taxi_Weather_Dashboard.pbix) is included for inspecting the report, model, and measures. Refreshing the report requires access to the local ClickHouse database.
-
-### Dashboard preview
-
-**Taxi Overview** — January–June 2025, valid trips selected.
-
-![Taxi Overview dashboard page](docs/screenshots/taxi-overview.png)
-
-**Routes and Weather** — January 2025, 15:00 pickup hour, Central Park pickup zone.
-
-![Routes and Weather dashboard page](docs/screenshots/routes-and-weather.png)
-
-**Weather & Demand** — January–June 2025; the chart's zoom slider focuses on part of that period.
-
-![Weather and Demand dashboard page](docs/screenshots/weather-and-demand.png)
 
 ## Taxi zone map
 
@@ -225,6 +233,5 @@ uv run dbt build --project-dir dbt --profiles-dir dbt \
   --select +mart_taxi_weather_hourly +mart_taxi_routes_hourly
 ```
 
-## Current status
 
-The pipeline, dbt models, checks, GeoJSON map boundaries, and three-page Power BI Desktop report are complete. The routes mart contains about 29.5 million aggregated rows, so it is not a one-row-per-trip table. The report is not published to Power BI Service; screenshots and a PDF preview are included for portfolio review.
+</details>
