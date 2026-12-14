@@ -113,15 +113,13 @@ Taxi zone boundaries come from the [NYC TLC trip data page](https://www.nyc.gov/
 
 The prepared file `data/references/taxi_zones.geojson` contains 263 zone boundaries. Its `location_id` corresponds to the IDs in `dbt/seeds/taxi_zone_lookup.csv` and the routes mart.
 
-To recreate the GeoJSON from the Shapefile, run this command from the repository root when the output file does not already exist:
-
-See [map preparation](docs/MAP_PREPARATION.md) for the optional DuckDB command.
+To recreate the GeoJSON from the Shapefile, see [map preparation](docs/MAP_PREPARATION.md) (optional).
 
 Zone 264 (`Unknown`) and zone 265 (`Outside of NYC`) have no boundaries. Their trips remain in the route data and tables, but these zones cannot be colored on the map.
 
 ## Setup and execution
 
-Prerequisites: Python 3.12 or newer, `uv`, Docker with Compose, the Sling CLI, and DuckDB for reproducing the GeoJSON. Run commands from the repository root.
+Prerequisites: Python 3.12 or newer, `uv`, Docker with Compose, and the Sling CLI. DuckDB is optional, only for regenerating the GeoJSON. Run commands from the repository root.
 
 ### 1. Configure the environment
 
