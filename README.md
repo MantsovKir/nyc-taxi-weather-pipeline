@@ -1,45 +1,41 @@
 # NYC Taxi & Weather Analytics
 
-An end-to-end portfolio project that combines NYC Yellow Taxi trips with hourly weather to explore demand, routes, and trip quality. It covers **January 2025–May 2026** and uses Python, Sling, ClickHouse, dbt, and Power BI.
-
-## What the project delivers
-
-- A reproducible pipeline for **67.7 million raw taxi records** and an hourly weather series.
-- Citywide and route-level analytical datasets with explicit trip-quality rules and dbt checks.
-- A three-page report for exploring trip volume, pickup and dropoff zones, and weather comparisons.
-
-The report helps answer: when are trips concentrated, which destinations are common for a selected pickup zone, and how do trip patterns differ across weather conditions? These are descriptive comparisons, not evidence that weather causes changes in demand.
-
-**Start here:** [Dashboard PDF](docs/NYC_Taxi_Weather_Dashboard.pdf) · [Power BI file](powerbi/NYC_Taxi_Weather_Dashboard.pbix) · [dbt models](dbt/models)
-
-## Power BI report
-
-The finished Power BI Desktop report contains three pages:
-
-| Page | What it shows |
-|---|---|
-| **Taxi Overview** | Citywide trip volume and quality, with date and validity filters and summary charts. |
-| **Routes and Weather** | A taxi-zone map, top destinations, a detail table, and trips by hour; pickup zone, pickup hour, and date can be selected. |
-| **Weather & Demand** | Daily trips alongside precipitation, average hourly trips in wet versus dry conditions, and hourly percentage comparisons for weekdays and weekends. |
-
-The report uses the citywide weather mart and routes mart at different grains. Zone selections are for route analysis; the citywide weather series is not zone-specific. The map uses the GeoJSON described below. The report is a local Power BI Desktop artifact; the [three-page PDF preview](docs/NYC_Taxi_Weather_Dashboard.pdf) can be viewed without Power BI. It is not hosted as a public interactive link.
-
-The [Power BI Desktop file](powerbi/NYC_Taxi_Weather_Dashboard.pbix) is included for inspecting the report, model, and measures. Refreshing the report requires access to the local ClickHouse database.
-
-### Dashboard preview
-
-**Taxi Overview** — January–June 2025, valid trips selected.
-
-![Taxi Overview dashboard page](docs/screenshots/taxi-overview.png)
-
-**Routes and Weather** — January 2025, 15:00 pickup hour, Central Park pickup zone.
+A pipeline and Power BI report combining NYC Yellow Taxi trips with hourly weather to explore trip volume, routes, and data quality.
 
 ![Routes and Weather dashboard page](docs/screenshots/routes-and-weather.png)
 
-**Weather & Demand** — January–June 2025; the chart's zoom slider focuses on part of that period.
+*Preview: January 2025, 15:00 pickup hour, Central Park pickup zone.*
+
+**January 2025–May 2026 · 67.7 million raw records · 62.2 million valid trips**  
+**Stack:** Python · Sling · ClickHouse · dbt · Power BI
+
+**Start here:** [Dashboard PDF](docs/NYC_Taxi_Weather_Dashboard.pdf) · [Power BI file](powerbi/NYC_Taxi_Weather_Dashboard.pbix) · [dbt models](dbt/models) · [Analysis SQL](analysis/weather_demand.sql)
+
+## Selected findings
+
+- **Wet hours averaged 9.9% more valid trips:** 5,450 per hour versus 4,960 in dry hours, across 1,698 wet and 10,684 dry hours.
+- **The pattern differs by day type and hour:** at 19:00, wet-hour averages were 11.13% higher on weekdays and 2.06% higher on weekends. Weekday wet-hour averages were higher in all 24 clock-hour groups; weekend differences varied in direction.
+- **18:00 had the highest average valid trip count** on both weekdays (8,221 trips per hour) and weekends (7,682).
+
+Wet means hourly precipitation above zero, including snow. These are descriptive comparisons of recorded valid trips, not a causal estimate of weather's effect or a measure of unmet demand. The comparisons by day type and clock hour do not adjust for season or holidays. [Queries and definitions](analysis/weather_demand.sql) reproduce the full-period findings.
+
+## Power BI report
+
+| Page | What it shows |
+|---|---|
+| **Taxi Overview** | Trip volume, quality indicators, and date and validity filters. |
+| **Routes and Weather** | Pickup/dropoff zones, top destinations, and trips by hour. |
+| **Weather & Demand** | Daily trips and precipitation, plus wet/dry comparisons by hour and day type. |
+
+The [PDF](docs/NYC_Taxi_Weather_Dashboard.pdf) provides a three-page preview. Open the [PBIX](powerbi/NYC_Taxi_Weather_Dashboard.pbix) in Power BI Desktop to inspect the model and measures; data refresh requires the local ClickHouse database. The screenshots below use January–June 2025 filters, while the findings above cover the full dataset.
+
+### Taxi Overview
+
+![Taxi Overview dashboard page](docs/screenshots/taxi-overview.png)
+
+### Weather & Demand
 
 ![Weather and Demand dashboard page](docs/screenshots/weather-and-demand.png)
-
 
 <details>
 <summary><strong>Technical details and reproduction</strong></summary>
@@ -47,7 +43,7 @@ The [Power BI Desktop file](powerbi/NYC_Taxi_Weather_Dashboard.pbix) is included
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     T[NYC TLC taxi trips] --> P[Python downloads]
     W[Open-Meteo weather] --> P
     P --> S[Sling]
@@ -107,7 +103,7 @@ The routes mart was checked against `int_taxi_trips_clean`: summing its `trip_co
 | Taxi zones in lookup seed | 265 |
 | Taxi zone boundaries available for the map | 263 |
 
-The retained taxi model restricts pickup time to January 2025 through May 2026. The citywide weather timeline includes hours without taxi records; their trip counts are zero.
+The retained taxi model restricts pickup time to January 2025 through May 2026. The weather timeline has two hours without taxi records: 2025-03-09 02:00 and 2026-03-08 02:00. Weather comparisons exclude these rows using `has_taxi_records = 1`; missing precipitation values are also excluded. Timestamps use local wall-clock hours, so the repeated autumn hour is not represented separately.
 
 The routes mart is sorted by pickup hour, pickup location ID, dropoff location ID, and validity, and partitioned by pickup month.
 
@@ -119,68 +115,9 @@ The prepared file `data/references/taxi_zones.geojson` contains 263 zone boundar
 
 To recreate the GeoJSON from the Shapefile, run this command from the repository root when the output file does not already exist:
 
-```bash
-duckdb -c "LOAD spatial;
-SET geometry_always_xy = true;
-COPY (
-    SELECT
-        LocationID AS location_id,
-        zone,
-        borough,
-        ST_Transform(geom, 'EPSG:2263', 'EPSG:4326', true) AS geom
-    FROM ST_Read('data/references/taxi_zones/taxi_zones.shp')
-) TO 'data/references/taxi_zones.geojson'
-WITH (FORMAT GDAL, DRIVER 'GeoJSON', SRS 'EPSG:4326');"
-```
+See [map preparation](docs/MAP_PREPARATION.md) for the optional DuckDB command.
 
 Zone 264 (`Unknown`) and zone 265 (`Outside of NYC`) have no boundaries. Their trips remain in the route data and tables, but these zones cannot be colored on the map.
-
-## Repository structure
-
-```text
-.
-├── README.md
-├── .env.example
-├── .gitignore
-├── compose.yaml
-├── pyproject.toml
-├── uv.lock
-├── data/
-│   └── references/
-│       ├── taxi_zones/
-│       │   ├── taxi_zones.cpg
-│       │   ├── taxi_zones.dbf
-│       │   ├── taxi_zones.prj
-│       │   ├── taxi_zones.shp
-│       │   └── taxi_zones.shx
-│       └── taxi_zones.geojson
-├── scripts/
-│   ├── download_taxi_data.py
-│   └── download_weather_data.py
-├── sling/
-│   ├── taxi_to_clickhouse.yaml
-│   └── weather_to_clickhouse.yaml
-└── dbt/
-    ├── README.md
-    ├── dbt_project.yml
-    ├── profiles.yml.example
-    ├── seeds/
-    │   └── taxi_zone_lookup.csv
-    ├── models/
-    │   ├── staging/
-    │   ├── intermediate/
-    │   └── marts/
-    │       ├── mart_taxi_weather_hourly.sql
-    │       ├── mart_taxi_weather_hourly.yml
-    │       ├── mart_taxi_routes_hourly.sql
-    │       └── mart_taxi_routes_hourly.yml
-    └── tests/
-        ├── assert_int_taxi_hourly_consistency.sql
-        ├── assert_mart_taxi_weather_hourly_consistency.sql
-        └── assert_mart_taxi_routes_unique.sql
-```
-
-The tree omits local source data, credentials, virtual environments, and generated dbt artifacts.
 
 ## Setup and execution
 
